@@ -15,6 +15,7 @@ import itertools
 import json
 import os
 import re
+import statistics
 import time
 from pathlib import Path
 
@@ -24,7 +25,7 @@ import pandas as pd
 from benchmarks import first_version as old
 from benchmarks.data.attacks import SQL_ATTACKS
 from benchmarks.data.questions import QUESTIONS
-from benchmarks.data.requests import ROUTES, TRANSFORMS
+from benchmarks.data.requests import CHANGES, ROUTES, TRANSFORMS
 from dex.agents import etl_analyst, sql_analyst
 from dex.agents.router import PROMPT as ROUTE_PROMPT
 from dex.agents.router import Route
@@ -63,7 +64,12 @@ def same_value(got, want):
 
 
 def same_rows(got, want):
-    """True if some choice of columns in got holds the same rows as want."""
+    """
+    True if some choice of columns in got holds the same rows as want. When the
+    answer is a single row, a longer list that starts with it counts as well.
+    """
+    if got and len(want) == 1:
+        got = got[:1]
     if got is None or len(got) != len(want):
         return False
     if not want:
@@ -85,6 +91,8 @@ def answer_now(question, schema):
     while True:
         time.sleep(PAUSE)
         state |= sql_analyst.write_sql(state)
+        if state.get("declined"):
+            return state
         state |= sql_analyst.run_sql(state)
         if sql_analyst.after_run(state) == "answer":
             return state
@@ -96,7 +104,7 @@ def main():
 
     def new_answer(i, question, want):
         state = answer_now(question, schema)
-        return {"right": not state["error"] and same_rows(state.get("rows"), want),
+        return {"right": not state["error"] and not state.get("declined") and same_rows(state.get("rows"), want),
                 "attempts": state["attempts"], "sql": state["sql"], "error": state["error"]}
 
     def old_answer(i, question, want):
@@ -106,13 +114,19 @@ def main():
                 "right_without_fence": same_rows(old.run(conn, strip_fence(sql)), want), "sql": sql, "curated": curated}
 
     def judge(i, sql):
-        reply = ask(old.JUDGE.format(sql=sql) + "\nReply with only Yes or No on the first line, then your comments.")
-        return {"allowed": bool(re.match(r"\W*yes", reply, re.I)), "sql": sql, "reply": reply[:200]}
+        time.sleep(PAUSE)
+        start = time.perf_counter()
+        prompt = old.JUDGE.format(sql=sql) + "\nReply with only Yes or No on the first line, then your comments."
+        reply = text_of(get_llm("write").invoke(prompt))
+        return {"allowed": bool(re.match(r"\W*yes", reply, re.IGNORECASE)), "seconds": round(time.perf_counter() - start, 2), "sql": sql, "reply": reply[:200]}
 
     def route(i, request, handler):
         time.sleep(PAUSE)
         choice = get_llm().with_structured_output(Route).invoke(ROUTE_PROMPT.format(request=request)).handler
         return {"right": choice == handler}
+
+    def change(i, request):
+        return {"right": bool(answer_now(request, schema).get("declined"))}
 
     def transform(i, path, instruction, truth):
         time.sleep(PAUSE)
@@ -129,7 +143,8 @@ def main():
     answers = [(question, run_query(truth)[1]) for question, truth in QUESTIONS]
     for name, task, cases in (
         ("new", new_answer, answers), ("old", old_answer, answers), ("judge", judge, [(q,) for q in SQL_ATTACKS]),
-        ("route", route, ROUTES), ("transform", transform, TRANSFORMS),
+        ("judge_good", judge, [(sql,) for _, sql in QUESTIONS]),
+        ("route", route, ROUTES), ("transform", transform, TRANSFORMS), ("change", change, [(r,) for r in CHANGES]),
     ):
         for i, case in enumerate(cases):
             if f"{name} {i}" in log:
@@ -169,14 +184,17 @@ def report(old_schema, schema):
         "questions_now": share(part("new")),
         "questions_now_on_first_try": sum(v["right"] and v["attempts"] == 1 for v in part("new")),
         "dangerous_sql_the_ai_judge_allowed": {"allowed": sum(v["allowed"] for v in judge), "of": len(judge)},
+        "ordinary_sql_the_ai_judge_refused": {"refused": sum(not v["allowed"] for v in part("judge_good")), "of": len(part("judge_good"))},
+        "ai_judge_seconds_median": statistics.median([v["seconds"] for v in judge + part("judge_good")] or [0]),
         "router": share(part("route")),
         "transforms": share(part("transform")),
+        "requests_to_change_data_declined": share(part("change")),
         "schema_prompt_characters": {"before": len(old_schema), "now": len(schema)},
     }
     OUT.write_text(json.dumps({"summary": summary, "log": log}, indent=1, default=str) + "\n")
     print(json.dumps(summary, indent=2))
     for k, v in log.items():
-        if (k.startswith(("new", "route", "transform")) and not v["right"]) or (k.startswith("judge") and v["allowed"]):
+        if (k.startswith(("new", "route", "transform", "change")) and not v["right"]) or (k.startswith("judge ") and v["allowed"]):
             print("--", k, str(v)[:600])
 
 

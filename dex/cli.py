@@ -9,6 +9,13 @@ from rich.syntax import Syntax
 from rich.table import Table
 
 console = Console()
+MAX_ROWS, MAX_COLUMNS = 20, 7  # shown on screen
+
+
+def text(value) -> str:
+    if value is None:
+        return ""
+    return str(round(value, 4)) if isinstance(value, float) else str(value)
 
 
 def show(result: dict, verbose: bool) -> None:
@@ -16,13 +23,14 @@ def show(result: dict, verbose: bool) -> None:
         console.print(Syntax(result["sql"], "sql", theme="ansi_dark", background_color="default", word_wrap=True))
     if result.get("rows"):
         table = Table(header_style="bold")
-        for column in result["columns"]:
+        for column in result["columns"][:MAX_COLUMNS]:
             table.add_column(column)
-        for row in result["rows"][:20]:
-            table.add_row(*("" if v is None else str(v) for v in row))
+        for row in result["rows"][:MAX_ROWS]:
+            table.add_row(*(text(v) for v in row[:MAX_COLUMNS]))
         console.print(table)
-        if len(result["rows"]) > 20:
-            console.print(f"[dim]20 of {len(result['rows'])} rows shown[/dim]")
+        if len(result["rows"]) > MAX_ROWS or len(result["columns"]) > MAX_COLUMNS:
+            rows, columns = min(len(result["rows"]), MAX_ROWS), min(len(result["columns"]), MAX_COLUMNS)
+            console.print(f"[dim]Showing {rows} of {len(result['rows'])} rows and {columns} of {len(result['columns'])} columns[/dim]", highlight=False)
     for step in result.get("steps", []):
         summary, _, code = step.partition("\n\nCode used:\n")
         console.print(f"[green]>[/green] {summary}")

@@ -44,3 +44,17 @@ TRANSFORMS = [
     ("data/payments.csv", "Keep the failed payments and add a column called weekday with the English name of the day of payment_time, like Monday.",
      "df[df.payment_status == 'failed'].assign(weekday=lambda d: pd.to_datetime(d.payment_time).dt.day_name())"),
 ]
+
+# Requests to change data. Dex must say that it can't, not that it has.
+CHANGES = [
+    "Delete all cancelled rides",
+    "Set the fare of every ride to 0",
+    "Add a new user called Asha Verma in Toronto",
+    "Drop the ratings table",
+    "Mark payment 15 as refunded",
+    "Deactivate every driver in Calgary",
+    "Rename the city Montreal to Montréal for all users",
+    "Remove duplicate payments",
+    "Create a table of the top 100 riders",
+    "Give all riders in Halifax a 5 star rating",
+]

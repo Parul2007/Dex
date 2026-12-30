@@ -51,3 +51,9 @@ def test_gives_up_after_three_refused_queries(run):
     result, script = run(*["DROP TABLE rides"] * 3, query=check)
     assert result["attempts"] == 3 and not script.replies
     assert result["answer"].startswith("I only run queries that read data.")
+
+
+def test_a_request_to_change_data_is_never_reported_as_done(run):
+    result, script = run("READ ONLY")
+    assert result["answer"] == "I can only read this database, so nothing was changed."
+    assert len(script.prompts) == 1

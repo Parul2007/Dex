@@ -1,0 +1,45 @@
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype}
+\usepackage[a4paper,top=1.7cm,bottom=1.8cm,left=1.9cm,right=1.9cm]{geometry}
+\usepackage{titlesec,enumitem,booktabs,tabularx,array,graphicx,xcolor,amsmath,listings}
+\usepackage[hidelinks]{hyperref}
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.17}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,fit}
+\definecolor{note}{HTML}{1B7F4B}
+\definecolor{link}{HTML}{1A4F8B}
+\definecolor{soft}{HTML}{F4F5F3}
+\graphicspath{{assets/}{../assets/}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlist[itemize]{leftmargin=1.2em,itemsep=2pt,topsep=2pt,parsep=0pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=2pt,topsep=2pt,parsep=0pt}
+\titleformat{\section}{\large\bfseries\scshape}{\thesection}{0.6em}{}[{\vspace{-2pt}\titlerule}]
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection}{0.5em}{}
+\titlespacing*{\section}{0pt}{13pt}{6pt}
+\titlespacing*{\subsection}{0pt}{8pt}{2pt}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\weblink}[2]{\href{#1}{\textcolor{link}{\underline{#2}}}}
+\tikzset{
+  callout/.style={draw=note,line width=0.4pt,fill=note!7,rounded corners=1.5pt,font=\scriptsize,align=left,inner sep=3pt,text width=#1,execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  callout/.default=2.4cm,
+  pointer/.style={-{Stealth[length=4pt]},draw=note,line width=0.7pt},
+  box/.style={draw=black!65,line width=0.5pt,rounded corners=2pt,align=center,font=\small,inner sep=5pt,fill=white},
+  store/.style={box,fill=soft},
+  flow/.style={-{Stealth[length=5pt]},line width=0.6pt,draw=black!70},
+  every pin edge/.style={pointer}
+}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+% \shot{file}{annotations}: a wide screenshot; annotations use 0..1 coordinates from the bottom left
+\newcommand{\shot}[2]{\begin{center}\begin{tikzpicture}
+  \node[anchor=south west,inner sep=0,draw=black!35,line width=0.4pt] (img) at (0,0) {\includegraphics[width=10.9cm]{#1}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]#2\end{scope}
+\end{tikzpicture}\end{center}}
+
+\lstset{basicstyle=\ttfamily\footnotesize,columns=fullflexible,keepspaces=true,frame=single,rulecolor=\color{black!30},backgroundcolor=\color{soft},aboveskip=5pt,belowskip=5pt,framesep=4pt,xleftmargin=5pt,xrightmargin=5pt,commentstyle=\color{note},showstringspaces=false}
+\pgfplotsset{/pgfplots/ybar legend/.style={/pgfplots/legend image code/.code={\draw[##1] (0cm,-0.08cm) rectangle (0.22cm,0.12cm);}}}
+% \term{file}{width}{annotations}: a terminal picture with notes beside it
+\newcommand{\term}[3]{\begin{center}\begin{tikzpicture}
+  \node[anchor=south west,inner sep=0] (img) at (0,0) {\includegraphics[width=#2]{#1}};
+  \begin{scope}[x={(img.south east)},y={(img.north west)}]#3\end{scope}
+\end{tikzpicture}\end{center}}

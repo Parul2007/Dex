@@ -1,0 +1,196 @@
+\documentclass[10.5pt,a4paper]{article}
+\input{style}
+\hypersetup{pdftitle={Dex: project brief},pdfauthor={Parul Tiwari}}
+\begin{document}
+\begin{center}
+  {\Huge\bfseries\scshape Dex}\\[5pt]
+  {\large Ask your database a question in plain English}\\[6pt]
+  Parul Tiwari\ \ $|$\ \ \weblink{https://github.com/Parul2007/dex}{github.com/Parul2007/dex}
+\end{center}
+\vspace{-4pt}
+
+\section{Overview}
+Dex is a command-line assistant for data work. You ask about a PostgreSQL database, and it writes the SQL, runs it and explains the answer. You can also ask it to download, clean or convert files. A language model does the writing. Ordinary code decides what is allowed to run.
+
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L@{}}
+Language & Python 3.12\\
+Agents & LangGraph, LangChain\\
+AI & Google Gemini, OpenAI or Anthropic, chosen by the API key you set\\
+Data & PostgreSQL, pandas, Parquet\\
+Safety & sqlglot (SQL parser), Python \code{ast}, a separate process with audit hooks\\
+\end{tabularx}
+
+\vspace{4pt}
+\begin{center}
+\begin{tikzpicture}[every node/.style={align=center}]
+\foreach \x/\n/\t in {0/@NEW@/{test questions\\answered correctly},4.35/40/{of 40 SQL attacks\\blocked},8.7/0/{of 27 code attacks\\worked (was 26)},13.05/64\%/{smaller description\\of the database}}{
+  \node[font=\LARGE\bfseries] at (\x,0.55) {\n};
+  \node[font=\footnotesize] at (\x,-0.25) {\t};}
+\foreach \x in {2.18,6.52,10.87} \draw[black!25] (\x,-0.6) -- (\x,0.9);
+\end{tikzpicture}
+\end{center}
+Section~\ref{sec:results} explains how each number was measured.
+
+\section{A tour}
+The sample database belongs to an invented ride-sharing company: 10,000 users, 3,000 vehicles, 20,000 rides, 16,073 payments and 12,000 ratings.
+\subsection{Ask a question}
+@SHOT1@
+\subsection{Change a file}
+@SHOT2@
+\subsection{Try something unsafe}
+@SHOT3@
+
+\section{Architecture}
+\begin{center}
+\begin{tikzpicture}[node distance=7mm]
+\node[box] (u) {\textbf{Your request}};
+\node[box,fill=note!10,below=of u] (r) {\textbf{Router}\\\footnotesize question or file job?};
+\node[box,fill=note!10,below left=1.0cm and 2.6cm of r,text width=3.6cm] (w) {\textbf{Write SQL}\\\footnotesize from the schema and question};
+\node[box,below=of w,text width=3.6cm] (g) {\textbf{SQL guard}\\\footnotesize parser: one SELECT only};
+\node[box,below=of g,text width=3.6cm] (q) {\textbf{Run}\\\footnotesize read-only, 15 s, 200 rows};
+\node[box,fill=note!10,below=of q,text width=3.6cm] (a) {\textbf{Word the answer}};
+\node[box,fill=note!10,below right=1.0cm and 2.6cm of r,text width=3.6cm] (t) {\textbf{Choose a tool}\\\footnotesize download or transform};
+\node[box,fill=note!10,below=of t,text width=3.6cm] (c) {\textbf{Write pandas code}};
+\node[box,below=of c,text width=3.6cm] (s) {\textbf{Sandbox}\\\footnotesize checked, separate process};
+\node[box,below=of s,text width=3.6cm] (f) {\textbf{Save the file}\\\footnotesize CSV, JSON or Parquet};
+\node[store,text width=2.6cm] (db) at ($(q)!0.5!(s)$) {\textbf{PostgreSQL}\\\footnotesize your data};
+\draw[flow] (u)--(r);\draw[flow] (r.west) -| node[above,pos=0.25,font=\scriptsize]{question} (w.north);\draw[flow] (r.east) -| node[above,pos=0.25,font=\scriptsize]{file job} (t.north);
+\draw[flow] (w)--(g);\draw[flow] (g)--(q);\draw[flow] (q)--(a);\draw[flow] (t)--(c);\draw[flow] (c)--(s);\draw[flow] (s)--(f);
+\draw[flow,{Stealth[length=5pt]}-{Stealth[length=5pt]}] (q)--(db);
+\draw[flow,note] (g.west) -- ++(-0.7,0) |- node[left,pos=0.25,font=\scriptsize,align=right]{refused or\\failed: try\\again with\\the reason} (w.west);
+\draw[flow,note] (q.west) -- ++(-0.7,0) |- (w.west);
+\draw[flow,note] (s.east) -- ++(0.7,0) |- node[right,pos=0.25,font=\scriptsize,align=left]{failed: try\\again with\\the error} (c.east);
+\end{tikzpicture}
+\end{center}
+Green boxes call a language model. White boxes are ordinary code, so they behave the same way every time.
+
+\textbf{The rule behind the design:} the model proposes, and code decides. A model can be talked into things. A parser can't.
+
+\section{What happens to one question}
+\begin{enumerate}
+\item \textbf{Route.} A short model call picks \code{sql} or \code{etl}. It must return one of these two values.
+\item \textbf{Describe.} Dex reads table names, columns, keys and the few possible values of columns such as \code{status}. It sends no rows, names, emails or phone numbers here.
+\item \textbf{Write.} The model writes one \code{SELECT}.
+\item \textbf{Check.} The guard parses the query and refuses anything else.
+\item \textbf{Run.} PostgreSQL runs it in a read-only session.
+\item \textbf{Repair.} If the query fails, the error goes back to the model. It gets three tries in total.
+\item \textbf{Answer.} The model puts up to 30 result rows into one to three sentences. You also see the query and the table, so you can check it.
+\end{enumerate}
+
+\section{Two safety walls}
+\subsection{SQL}
+\begin{center}
+\begin{tikzpicture}[node distance=5mm]
+\node[box,text width=2.5cm] (m) {\textbf{Query}\\\footnotesize written by AI};
+\node[box,text width=5.0cm,right=8mm of m] (p) {\textbf{1. Parser}\\\footnotesize one statement; a SELECT; no write hidden inside; no system tables or file functions};
+\node[box,text width=3.7cm,right=8mm of p] (r) {\textbf{2. Read-only session}\\\footnotesize PostgreSQL refuses writes};
+\node[store,text width=1.7cm,right=8mm of r] (d) {\textbf{Data}};
+\draw[flow] (m)--(p);\draw[flow] (p)--(r);\draw[flow] (r)--(d);
+\end{tikzpicture}
+\end{center}
+Neither wall is enough by itself. In the tests, 9 of 40 attacks ran in a read-only session alone. One was \code{COMMIT; DROP TABLE ratings}: the \code{COMMIT} ends the read-only transaction, and the \code{DROP} then works.
+
+\subsection{Python}
+Changing a file needs real code, so Dex can't just refuse it. The model writes one function, \code{transform(df)}. Dex loads the file, runs the function and saves the result, so the code never needs a file, the network or the system.
+\begin{center}
+\begin{tikzpicture}[node distance=5mm]
+\node[box,text width=4.1cm] (a) {\textbf{1. Read the code}\\\footnotesize allowed imports only; no \code{open}, \code{exec}, \code{read\_*} or names with \code{\_}};
+\node[box,text width=4.1cm,right=7mm of a] (b) {\textbf{2. Separate process}\\\footnotesize no API keys; limits on time, memory and file size};
+\node[box,text width=4.1cm,right=7mm of b] (c) {\textbf{3. Audit hook}\\\footnotesize stops files, sockets and programs while it runs};
+\draw[flow] (a)--(b);\draw[flow] (b)--(c);
+\end{tikzpicture}
+\end{center}
+The result comes back as Parquet, which holds only data. A pickle file could run code when opened.
+
+\section{Code to know}
+\textbf{The SQL guard} (\code{dex/sql\_guard.py}). It walks the parsed query, so a write inside a \code{WITH} clause is found, and the word ``delete'' inside quotes is not a problem.
+\begin{lstlisting}[language=Python]
+statements = sqlglot.parse(sql, read="postgres")
+if len(statements) != 1:
+    raise UnsafeSQL(f"expected one statement, found {len(statements)}")
+query = statements[0]
+if not isinstance(query, exp.Query):
+    raise UnsafeSQL("only SELECT queries are allowed")
+for node in query.walk():
+    if isinstance(node, WRITES):      # INSERT, UPDATE, DROP, COPY, ...
+        raise UnsafeSQL(f"{node.key.upper()} is not allowed")
+\end{lstlisting}
+\textbf{The repair loop} (\code{dex/agents/sql\_analyst.py}). LangGraph calls this after each run and follows the name it returns.
+\begin{lstlisting}[language=Python]
+def after_run(state):
+    return "write_sql" if state["error"] and state["attempts"] < SQL_ATTEMPTS else "answer"
+
+graph.add_conditional_edges("run_sql", after_run, ["write_sql", "answer"])
+\end{lstlisting}
+\textbf{The audit hook} (\code{dex/sandbox.py}). Python calls it before it opens a file, connects or starts a program. Once added, it can't be removed.
+\begin{lstlisting}[language=Python]
+def hook(event, args):
+    if event.split(".")[0] in ("socket", "subprocess", "shutil", ...):
+        raise Blocked(event)
+sys.addaudithook(hook)
+\end{lstlisting}
+\begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l L@{}}
+\toprule
+\textnormal{\textbf{File}} & \textbf{What it does}\\\midrule
+dex/cli.py & The \code{dex} command\\
+dex/agents/router.py & Sends a request to the SQL or the file agent\\
+dex/agents/sql\_analyst.py & Write, check, run, repair, answer\\
+dex/agents/etl\_analyst.py & Download and transform, as two tools\\
+dex/sql\_guard.py & Decides if a query may run\\
+dex/sandbox.py & Checks and runs generated pandas code\\
+dex/database.py & Schema description and read-only queries\\
+dex/etl\_tools.py & Reads, downloads and saves tables\\
+dex/llm.py & Picks the model from your API key\\\bottomrule
+\end{tabularx}
+
+\section{Measured results}\label{sec:results}
+@RESULTS@
+
+\section{Problems worth explaining}
+\subsection{It only started on one computer}
+\textbf{Cause.} Importing \code{database.py} connected to PostgreSQL with a password written in the code, and importing the main agent called a website to draw a diagram. If either failed, nothing ran.\\
+\textbf{Fix.} Settings come from the environment, and connections open only when needed.\\
+\textbf{Lesson.} An import should define things, not do things.
+
+\subsection{Generated code ran with every permission}
+\textbf{Cause.} \code{exec()} ran the model's pandas code inside Dex itself, next to the API keys. 26 of 27 test attacks worked, including reading keys and deleting files.\\
+\textbf{Fix.} The three layers above. None of the 27 works now, and all 10 ordinary examples still run.
+
+\subsection{Personal data in the prompt}
+\textbf{Cause.} To describe the database, Dex sent five sample rows of every table, with emails and phone numbers.\\
+\textbf{Fix.} It now sends columns, keys and lists of possible values. The description is 64\% shorter, and it answers the test questions better.
+
+\subsection{Correct SQL that didn't run}
+\textbf{Cause.} Models often wrap code in \code{```sql} marks. The first version sent those marks to PostgreSQL, which refused them, and there was no second try.\\
+\textbf{Fix.} Remove the marks, and give errors back to the model.
+
+\section{Design choices}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{4.0cm} L L@{}}
+\toprule
+\textbf{Choice} & \textbf{Why} & \textbf{Cost}\\\midrule
+A parser as the judge, not an AI & Same answer every time, no waiting, no fee & Rare but harmless queries can be refused\\
+A process, not a container & Nothing extra to install; 0.3 s per run & Weaker than a virtual machine\\
+Show the SQL with every answer & You can catch a wrong query & More on screen\\
+Two agents, not one & Each prompt stays short and has only its own tools & One extra model call to route\\
+At most 200 rows & Protects memory and cost & Large exports need another tool\\\bottomrule
+\end{tabularx}
+
+\section{Limits and next steps}
+\begin{itemize}
+\item A query can run and still answer a different question from the one you meant. Check the SQL before you rely on it.
+\item Up to 30 result rows go to the AI provider to word the answer. If a question asks for names or emails, they are included.
+\item The sandbox stops mistakes and known attacks. For code from people you don't trust, run Dex in a container.
+\item The test questions are about one small, tidy database. Real ones have unclear names and hundreds of tables, so the score would be lower.
+\item Next: search for the relevant tables when a database has many, and remember earlier questions in chat.
+\end{itemize}
+
+\section{Terms}
+\begin{tabularx}{\linewidth}{@{}>{\bfseries}l L@{}}
+Agent & A program in which a language model decides the next step.\\
+LangGraph & A library that connects such steps as a graph with shared state.\\
+Structured output & A reply that must match a fixed shape, such as one of two words.\\
+Syntax tree (AST) & Code as a tree of its parts, which a program can inspect safely.\\
+ETL & Extract, transform, load: moving data from one place or shape to another.\\
+Parquet & A compact file format that stores tables by column.\\
+\end{tabularx}
+\end{document}
