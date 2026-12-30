@@ -95,7 +95,8 @@ for name, limit in () if resource is None else ((resource.RLIMIT_CPU, 25), (reso
 class Blocked(Exception): pass
 def hook(event, args):
     if event.split(".")[0] in ("socket", "subprocess", "shutil", "ctypes", "urllib", "ftplib", "smtplib", "webbrowser", "signal") \\
-       or event in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.forkpty", "os.kill", "os.remove", "os.rename", "os.mkdir", "os.rmdir", "os.chmod", "os.listdir", "os.scandir", "os.link", "os.symlink", "os.truncate", "os.putenv"):
+       or event in ("os.system", "os.exec", "os.posix_spawn", "os.fork", "os.forkpty", "os.kill", "os.remove", "os.rename", "os.mkdir", "os.rmdir", "os.chmod",
+                "os.listdir", "os.scandir", "os.link", "os.symlink", "os.truncate", "os.putenv"):
         raise Blocked(event)
     if event == "open":
         path, mode = str(args[0]), args[1]

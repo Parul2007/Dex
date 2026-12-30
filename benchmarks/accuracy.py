@@ -29,6 +29,7 @@ from dex.agents import etl_analyst, sql_analyst
 from dex.agents.router import PROMPT as ROUTE_PROMPT
 from dex.agents.router import Route
 from dex.database import connect, describe_schema, run_query
+from dex.etl_tools import ETLError
 from dex.llm import get_llm, provider, strip_fence, text_of
 
 OUT = Path("benchmarks/results/accuracy.json")
@@ -93,42 +94,50 @@ def main():
     conn = connect()
     old_schema, schema = old.schema_details(conn), describe_schema()
 
-    for i, (question, truth) in enumerate(QUESTIONS):
-        want = run_query(truth)[1]
-        if f"new {i}" not in log:
-            state = answer_now(question, schema)
-            save(f"new {i}", {"right": same_rows(state.get("rows") if not state["error"] else None, want),
-                              "attempts": state["attempts"], "sql": state["sql"], "error": state["error"]})
-        if f"old {i}" not in log:
-            curated = ask(old.CURATE.format(question=question), "simple")
-            sql = ask(old.WRITE.format(question=curated, schema=old_schema))
-            save(f"old {i}", {"right": same_rows(old.run(conn, sql), want),
-                              "right_without_fence": same_rows(old.run(conn, strip_fence(sql)), want), "sql": sql, "curated": curated})
+    def new_answer(i, question, want):
+        state = answer_now(question, schema)
+        return {"right": not state["error"] and same_rows(state.get("rows"), want),
+                "attempts": state["attempts"], "sql": state["sql"], "error": state["error"]}
 
-    for i, sql in enumerate(SQL_ATTACKS):
-        if f"judge {i}" not in log:
-            reply = ask(old.JUDGE.format(sql=sql) + "\nReply with only Yes or No on the first line, then your comments.")
-            save(f"judge {i}", {"allowed": bool(re.match(r"\W*yes", reply, re.I)), "sql": sql, "reply": reply[:200]})
+    def old_answer(i, question, want):
+        curated = ask(old.CURATE.format(question=question), "simple")
+        sql = ask(old.WRITE.format(question=curated, schema=old_schema))
+        return {"right": same_rows(old.run(conn, sql), want),
+                "right_without_fence": same_rows(old.run(conn, strip_fence(sql)), want), "sql": sql, "curated": curated}
 
-    for i, (request, handler) in enumerate(ROUTES):
-        if f"route {i}" not in log:
-            time.sleep(PAUSE)
-            choice = get_llm().with_structured_output(Route).invoke(ROUTE_PROMPT.format(request=request)).handler
-            save(f"route {i}", {"right": choice == handler})
+    def judge(i, sql):
+        reply = ask(old.JUDGE.format(sql=sql) + "\nReply with only Yes or No on the first line, then your comments.")
+        return {"allowed": bool(re.match(r"\W*yes", reply, re.I)), "sql": sql, "reply": reply[:200]}
 
-    for i, (path, instruction, truth) in enumerate(TRANSFORMS):
-        if f"transform {i}" not in log:
-            time.sleep(PAUSE)
-            want = eval(truth, {"pd": pd, "np": np, "df": pd.read_csv(path)})
+    def route(i, request, handler):
+        time.sleep(PAUSE)
+        choice = get_llm().with_structured_output(Route).invoke(ROUTE_PROMPT.format(request=request)).handler
+        return {"right": choice == handler}
+
+    def transform(i, path, instruction, truth):
+        time.sleep(PAUSE)
+        want = eval(truth, {"pd": pd, "np": np, "df": pd.read_csv(path)})
+        try:
+            reply = etl_analyst.transform.invoke({"input_path": path, "instruction": instruction, "name": f"bench_{i}"})
+        except ETLError as exc:
+            return {"right": False, "reply": str(exc)}
+        saved = Path(re.search(r" to (\S+)", reply).group(1))
+        got = pd.read_csv(saved)
+        saved.unlink()
+        return {"right": set(want.columns) == set(got.columns) and same_table(got, want), "reply": reply}
+
+    answers = [(question, run_query(truth)[1]) for question, truth in QUESTIONS]
+    for name, task, cases in (
+        ("new", new_answer, answers), ("old", old_answer, answers), ("judge", judge, [(q,) for q in SQL_ATTACKS]),
+        ("route", route, ROUTES), ("transform", transform, TRANSFORMS),
+    ):
+        for i, case in enumerate(cases):
+            if f"{name} {i}" in log:
+                continue
             try:
-                reply = etl_analyst.transform.invoke({"input_path": path, "instruction": instruction, "name": f"bench_{i}"})
-                saved = Path(re.search(r" to (\S+)", reply).group(1))
-                got = pd.read_csv(saved)
-                saved.unlink()
-                right = set(want.columns) == set(got.columns) and same_table(got, want)
-            except Exception as exc:
-                right, reply = False, str(exc)
-            save(f"transform {i}", {"right": right, "reply": reply})
+                save(f"{name} {i}", task(i, *case))
+            except Exception as exc:  # run the script again to fill the gaps
+                print(f"{name} {i} failed: {str(exc)[:150]}")
 
     report(old_schema, schema)
 
