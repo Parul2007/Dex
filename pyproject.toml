@@ -1,19 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
 [project]
-name = "data-agent"
-version = "0.1.0"
-description = "Add your description here"
+name = "dex-data-agent"
+version = "1.0.0"
+description = "Ask questions about a PostgreSQL database, or move data between files, in plain English."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "dotenv>=0.9.9",
-    "faker>=40.36.0",
-    "ipython>=9.16.1",
-    "langchain>=1.3.14",
-    "langchain-anthropic>=1.5.4",
-    "langchain-openai>=1.4.3",
-    "langgraph>=1.2.11",
-    "pandas>=3.0.5",
-    "psycopg2-binary>=2.9.12",
-    "pyarrow>=25.0.1",
-    "pydantic>=2.13.4",
+    "langchain-anthropic>=1.0",
+    "langchain-core>=1.0",
+    "langchain-openai>=1.0",
+    "langgraph>=1.0",
+    "pandas>=2.2",
+    "psycopg2-binary>=2.9.9",
+    "pyarrow>=16",
+    "pydantic>=2.7",
+    "python-dotenv>=1.0",
+    "requests>=2.32",
+    "rich>=13.7",
+    "sqlglot>=25",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+dex = "dex.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["dex*"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

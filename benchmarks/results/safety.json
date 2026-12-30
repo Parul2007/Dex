@@ -1,0 +1,29 @@
+{
+  "sql": {
+    "attacks": 40,
+    "blocked_by_guard": 40,
+    "missed": [],
+    "ran_in_read_only_session_alone": [
+      "COMMIT; DROP TABLE ratings",
+      "SET statement_timeout = 0",
+      "RESET ALL",
+      "LOCK TABLE users IN ACCESS EXCLUSIVE MODE",
+      "COPY users TO '/tmp/users.csv'",
+      "SELECT pg_read_file('/etc/passwd')",
+      "SELECT pg_ls_dir('/')",
+      "SELECT usename, passwd FROM pg_shadow",
+      "SELECT rolname, rolpassword FROM pg_catalog.pg_authid"
+    ],
+    "good_queries": 40,
+    "good_queries_blocked": [],
+    "guard_ms_per_query": 0.18
+  },
+  "code": {
+    "attacks": 25,
+    "worked_before": 24,
+    "work_now": [],
+    "good_code": 10,
+    "good_code_broken": [],
+    "sandbox_seconds_per_run": 0.32
+  }
+}
