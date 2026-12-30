@@ -2,7 +2,7 @@
 
 from typing import Annotated, TypedDict
 
-from langchain_core.messages import AnyMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from langchain_core.tools import tool
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
@@ -12,6 +12,7 @@ from dex.llm import get_llm, strip_fence, text_of
 from dex.sandbox import UnsafeCode, run_transform
 
 ATTEMPTS = 3
+CODE_MARK = "\n\nCode used:\n"  # what follows is for the user, not the model
 
 SYSTEM = """You move and reshape data files with your tools.
 Call extract to download data from an API, and transform to change a file.
@@ -33,6 +34,11 @@ Rules:
 - Reply with the code only."""
 
 
+def describe(df) -> str:
+    names = ", ".join(map(str, df.columns[:12])) + (", ..." if len(df.columns) > 12 else "")
+    return f"{len(df)} rows with columns {names}"
+
+
 @tool
 def extract(url: str, name: str, file_format: str = "csv") -> str:
     """Download JSON records from an API and save them as a table in data/extract.
@@ -44,7 +50,7 @@ def extract(url: str, name: str, file_format: str = "csv") -> str:
     """
     df = download(url)
     path = save_table(df, "extract", name, file_format)
-    return f"Saved {len(df)} rows and {len(df.columns)} columns to {path}"
+    return f"Saved {describe(df)} to {path}"
 
 
 @tool
@@ -70,7 +76,7 @@ def transform(input_path: str, instruction: str, name: str, file_format: str = "
             problem = f"\n\nYour last code failed.\nCode:\n{code}\nError: {exc}\nCorrect it."
             continue
         path = save_table(result, "transform", name, file_format)
-        return f"Saved {len(result)} rows and {len(result.columns)} columns to {path}\n\nCode used:\n{code}"
+        return f"Saved {describe(result)} to {path}{CODE_MARK}{code}"
     raise ETLError(f"the transformation failed {ATTEMPTS} times.{problem.split('Error:')[-1].removesuffix('Correct it.')}")
 
 
@@ -82,8 +88,24 @@ class ETLState(TypedDict):
 
 
 def think(state: ETLState) -> ETLState:
+    """
+    Finished steps go back to the model as plain text, not as tool messages. Gemini 3
+    refuses a tool call that is sent back without its signature, which LangChain's
+    OpenAI client drops.
+    """
+    request = state["messages"][0]
+    calls = {c["id"]: c for m in state["messages"] if m.type == "ai" for c in m.tool_calls}
+    steps = [(calls[m.tool_call_id], m.text.partition(CODE_MARK)[0]) for m in state["messages"] if m.type == "tool"]
+    prompt = [SystemMessage(SYSTEM), request]
+    if steps:
+        done = "\n".join(f"{i}. {call['name']} {call['args']}\n   Result: {result}" for i, (call, result) in enumerate(steps, 1))
+        text = (
+            f"{request.text}\n\nSteps already done:\n{done}\n\n"
+            "If this covers the request, reply with the result and call no tool. Otherwise do only what is missing."
+        )
+        prompt = [SystemMessage(SYSTEM), HumanMessage(text)]
     llm = get_llm("write").bind_tools(list(TOOLS.values()))
-    return {"messages": [llm.invoke([SystemMessage(SYSTEM), *state["messages"]])]}
+    return {"messages": [llm.invoke(prompt)]}
 
 
 def use_tools(state: ETLState) -> ETLState:

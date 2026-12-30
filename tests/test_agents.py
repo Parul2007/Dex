@@ -13,7 +13,8 @@ class Script:
 
     def invoke(self, prompt):
         self.prompts.append(prompt)
-        return AIMessage(self.replies.pop(0))
+        reply = self.replies.pop(0)
+        return reply if isinstance(reply, AIMessage) else AIMessage(reply)
 
 
 @pytest.fixture
@@ -57,3 +58,21 @@ def test_a_request_to_change_data_is_never_reported_as_done(run):
     result, script = run("READ ONLY")
     assert result["answer"] == "I can only read this database, so nothing was changed."
     assert len(script.prompts) == 1
+
+
+def test_file_agent_sends_finished_steps_back_as_text(monkeypatch, tmp_path):
+    from dex.agents import etl_analyst as etl
+
+    monkeypatch.setattr("dex.etl_tools.DATA_DIR", tmp_path)
+    source = tmp_path / "in.csv"
+    source.write_text("a\n1\n2\n")
+    call = {"name": "transform", "args": {"input_path": str(source), "instruction": "keep a > 1", "name": "out"}, "id": "1"}
+    script = Script(AIMessage("", tool_calls=[call]), "def transform(df):\n    return df[df.a > 1]", "Saved it.")
+    script.bind_tools = lambda tools: script
+    monkeypatch.setattr(etl, "get_llm", lambda job="simple": script)
+
+    result = etl.etl_analyst.invoke({"messages": [("user", "Keep rows where a is over 1")]})
+    assert result["messages"][-1].text == "Saved it."
+    last_prompt = script.prompts[-1]
+    assert [m.type for m in last_prompt] == ["system", "human"]
+    assert "Saved 1 rows" in last_prompt[1].text and "def transform" not in last_prompt[1].text

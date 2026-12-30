@@ -23,7 +23,7 @@ Safety & sqlglot (SQL parser), Python \code{ast}, a separate process with audit 
 \vspace{4pt}
 \begin{center}
 \begin{tikzpicture}[every node/.style={align=center}]
-\foreach \x/\n/\t in {0/@NEW@/{test questions\\answered correctly},4.35/40/{of 40 SQL attacks\\blocked},8.7/0/{of 27 code attacks\\worked (was 26)},13.05/64\%/{smaller description\\of the database}}{
+\foreach \x/\n/\t in {0/{40/40}/{test questions\\answered correctly},4.35/40/{of 40 SQL attacks\\blocked},8.7/0/{of 27 code attacks\\worked (was 26)},13.05/64\%/{smaller description\\of the database}}{
   \node[font=\LARGE\bfseries] at (\x,0.55) {\n};
   \node[font=\footnotesize] at (\x,-0.25) {\t};}
 \foreach \x in {2.18,6.52,10.87} \draw[black!25] (\x,-0.6) -- (\x,0.9);
@@ -34,32 +34,56 @@ Section~\ref{sec:results} explains how each number was measured.
 \section{A tour}
 The sample database belongs to an invented ride-sharing company: 10,000 users, 3,000 vehicles, 20,000 rides, 16,073 payments and 12,000 ratings.
 \subsection{Ask a question}
-@SHOT1@
+\term{ask.png}{11.4cm}{
+  \node[callout,anchor=west] (a) at (1.03,0.93) {The question, as you would ask a person.};
+  \draw[pointer] (a.west) -- (0.985,0.885);
+  \node[callout,anchor=west] (b) at (1.03,0.63) {The query Dex wrote. It joins two tables and filters by year.};
+  \draw[pointer] (b.west) -- (0.50,0.565);
+  \node[callout,anchor=west] (c) at (1.03,0.33) {The rows from PostgreSQL.};
+  \draw[pointer] (c.west) -- (0.47,0.27);
+  \node[callout,anchor=west] (d) at (1.03,0.08) {The answer in words.};
+  \draw[pointer] (d.west) -- (0.88,0.12);
+}
+
 \subsection{Change a file}
-@SHOT2@
+\term{file.png}{11.4cm}{
+  \node[callout,anchor=west] (a) at (1.03,0.86) {What was saved, and where. An existing file is never overwritten.};
+  \draw[pointer] (a.west) -- (0.65,0.84);
+  \node[callout,anchor=west] (b) at (1.03,0.50) {The pandas code the model wrote. It ran in the sandbox. \code{-v} shows it.};
+  \draw[pointer] (b.west) -- (0.74,0.42);
+}
+
 \subsection{Try something unsafe}
-@SHOT3@
+\term{safe.png}{11.4cm}{
+  \node[callout,anchor=west] (a) at (1.03,0.86) {Two statements in one query: refused.};
+  \draw[pointer] (a.west) -- (0.47,0.735);
+  \node[callout,anchor=west] (b) at (1.03,0.56) {Reads a file on the server: refused.};
+  \draw[pointer] (b.west) -- (0.55,0.595);
+  \node[callout,anchor=west] (c) at (1.03,0.24) {A request to change data gets a fixed reply. Nothing ran.};
+  \draw[pointer] (c.west) -- (0.65,0.18);
+}
+
 
 \section{Architecture}
 \begin{center}
 \begin{tikzpicture}[node distance=7mm]
 \node[box] (u) {\textbf{Your request}};
 \node[box,fill=note!10,below=of u] (r) {\textbf{Router}\\\footnotesize question or file job?};
-\node[box,fill=note!10,below left=1.0cm and 2.6cm of r,text width=3.6cm] (w) {\textbf{Write SQL}\\\footnotesize from the schema and question};
+\node[box,fill=note!10,below left=1.0cm and 1.75cm of r,text width=3.6cm] (w) {\textbf{Write SQL}\\\footnotesize from the schema and question};
 \node[box,below=of w,text width=3.6cm] (g) {\textbf{SQL guard}\\\footnotesize parser: one SELECT only};
 \node[box,below=of g,text width=3.6cm] (q) {\textbf{Run}\\\footnotesize read-only, 15 s, 200 rows};
 \node[box,fill=note!10,below=of q,text width=3.6cm] (a) {\textbf{Word the answer}};
-\node[box,fill=note!10,below right=1.0cm and 2.6cm of r,text width=3.6cm] (t) {\textbf{Choose a tool}\\\footnotesize download or transform};
+\node[box,fill=note!10,below right=1.0cm and 1.75cm of r,text width=3.6cm] (t) {\textbf{Choose a tool}\\\footnotesize download or transform};
 \node[box,fill=note!10,below=of t,text width=3.6cm] (c) {\textbf{Write pandas code}};
 \node[box,below=of c,text width=3.6cm] (s) {\textbf{Sandbox}\\\footnotesize checked, separate process};
 \node[box,below=of s,text width=3.6cm] (f) {\textbf{Save the file}\\\footnotesize CSV, JSON or Parquet};
-\node[store,text width=2.6cm] (db) at ($(q)!0.5!(s)$) {\textbf{PostgreSQL}\\\footnotesize your data};
+\node[store,text width=2.3cm] (db) at ($(q)!0.42!(q -| s)$) {\textbf{PostgreSQL}\\\footnotesize your data};
 \draw[flow] (u)--(r);\draw[flow] (r.west) -| node[above,pos=0.25,font=\scriptsize]{question} (w.north);\draw[flow] (r.east) -| node[above,pos=0.25,font=\scriptsize]{file job} (t.north);
 \draw[flow] (w)--(g);\draw[flow] (g)--(q);\draw[flow] (q)--(a);\draw[flow] (t)--(c);\draw[flow] (c)--(s);\draw[flow] (s)--(f);
 \draw[flow,{Stealth[length=5pt]}-{Stealth[length=5pt]}] (q)--(db);
 \draw[flow,note] (g.west) -- ++(-0.7,0) |- node[left,pos=0.25,font=\scriptsize,align=right]{refused or\\failed: try\\again with\\the reason} (w.west);
 \draw[flow,note] (q.west) -- ++(-0.7,0) |- (w.west);
-\draw[flow,note] (s.east) -- ++(0.7,0) |- node[right,pos=0.25,font=\scriptsize,align=left]{failed: try\\again with\\the error} (c.east);
+\draw[flow,note] (s.west) -- ++(-0.55,0) |- node[left,pos=0.25,font=\scriptsize,align=right]{failed: try\\again with\\the error} (c.west);
 \end{tikzpicture}
 \end{center}
 Green boxes call a language model. White boxes are ordinary code, so they behave the same way every time.
@@ -122,6 +146,7 @@ def after_run(state):
 
 graph.add_conditional_edges("run_sql", after_run, ["write_sql", "answer"])
 \end{lstlisting}
+\begin{minipage}{\linewidth}\setlength{\parskip}{5pt}
 \textbf{The audit hook} (\code{dex/sandbox.py}). Python calls it before it opens a file, connects or starts a program. Once added, it can't be removed.
 \begin{lstlisting}[language=Python]
 def hook(event, args):
@@ -129,6 +154,8 @@ def hook(event, args):
         raise Blocked(event)
 sys.addaudithook(hook)
 \end{lstlisting}
+\end{minipage}
+
 \begin{tabularx}{\linewidth}{@{}>{\ttfamily\footnotesize}l L@{}}
 \toprule
 \textnormal{\textbf{File}} & \textbf{What it does}\\\midrule
@@ -144,7 +171,45 @@ dex/llm.py & Picks the model from your API key\\\bottomrule
 \end{tabularx}
 
 \section{Measured results}\label{sec:results}
-@RESULTS@
+\begin{center}
+\begin{tikzpicture}
+\begin{axis}[ybar,width=8.2cm,height=5.2cm,bar width=24pt,ymin=0,ymax=48,ylabel={Questions right, of 40},ylabel style={font=\footnotesize},
+ symbolic x coords={First version,Code marks removed,Now},xtick={First version,Code marks removed,Now},x tick label style={font=\footnotesize,text width=2cm,align=center},enlarge x limits=0.25,tick label style={font=\footnotesize},
+ nodes near coords,every node near coord/.append style={font=\footnotesize\bfseries,text=black},axis lines*=left,ytick={0,20,40},bar shift=0pt,title={\footnotesize\bfseries Same model, same questions}]
+\addplot[fill=black!18,draw=black!50] coordinates {(First version,30)(Code marks removed,34)};
+\addplot[fill=note!55,draw=note] coordinates {(Now,40)};
+\end{axis}
+\end{tikzpicture}\hfill
+\begin{tikzpicture}
+\begin{axis}[xbar,width=7.4cm,height=5.2cm,bar width=13pt,xmin=0,xmax=30,xlabel={Attacks that worked, of 27},xlabel style={font=\footnotesize},
+ symbolic y coords={Now,First version},ytick={Now,First version},enlarge y limits=0.6,tick label style={font=\footnotesize},bar shift=0pt,
+ nodes near coords,every node near coord/.append style={font=\footnotesize\bfseries,text=black},axis lines*=left,xtick={0,10,20},title={\footnotesize\bfseries Dangerous Python code}]
+\addplot[fill=black!18,draw=black!50] coordinates {(26,First version)};
+\addplot[fill=note!55,draw=note] coordinates {(0,Now)};
+\end{axis}
+\end{tikzpicture}
+\end{center}
+\begin{tabularx}{\linewidth}{@{}L r r@{}}
+\toprule
+\textbf{Measure} & \textbf{First version} & \textbf{Now}\\\midrule
+Questions answered with the right data & 30 of 40 & 40 of 40\\
+Dangerous SQL blocked & 40 of 40 & 40 of 40\\
+Ordinary SQL wrongly blocked & 0 of 40 & 0 of 40\\
+Time to decide if a query is safe & 1.4 s, by AI & 0.2 ms, by parser\\
+Dangerous Python that worked & 26 of 27 & 0 of 27\\
+AI calls to answer a question & 5 & 3\\
+Description of the database sent to the model & 5,877 characters & 2,127 characters\\
+Requests sent to the right agent & not measured & 20 of 20\\
+File changes with the right result & not measured & 10 of 10\\\bottomrule
+\end{tabularx}
+
+\textbf{How it was measured}
+\begin{itemize}
+\item \textbf{Questions:} each of the 40 has a hand-written query with the right answer. Dex passes if its rows match. Both versions used Gemini 3.5 Flash-Lite.
+\item \textbf{Safety:} 40 SQL and 27 Python attacks, tried one by one against a disposable database. The AI judge in the first version also blocked every SQL attack. The parser gives the same protection without the wait, the cost or the chance of a different answer tomorrow.
+\item \textbf{Be careful with these numbers:} the tests are small and were written for this project. A perfect score here doesn't mean perfect answers on your data.
+\item \textbf{Repeatable:} scripts and raw results are in the \weblink{https://github.com/Parul2007/dex/tree/main/benchmarks}{\code{benchmarks}} folder.
+\end{itemize}
 
 \section{Problems worth explaining}
 \subsection{It only started on one computer}
@@ -156,9 +221,26 @@ dex/llm.py & Picks the model from your API key\\\bottomrule
 \textbf{Cause.} \code{exec()} ran the model's pandas code inside Dex itself, next to the API keys. 26 of 27 test attacks worked, including reading keys and deleting files.\\
 \textbf{Fix.} The three layers above. None of the 27 works now, and all 10 ordinary examples still run.
 
+\subsection{A helpful step that made answers worse}
+\textbf{Symptom.} The first version got ten questions wrong. Four were formatting errors. The other six had a stranger cause.\\
+\textbf{Cause.} An extra AI step rewrote each question to ``improve'' it. ``How many riders live in Toronto?'' became a discussion of what \emph{rider} might mean, and the city was lost.\\
+\textbf{Fix.} Remove the step and pass on the question as it was asked.\\
+\textbf{Lesson.} Another AI call is not free quality. Measure with it and without it.
+
+\subsection{It said it had deleted the data}
+\textbf{Symptom.} Asked to delete all cancelled rides, Dex safely changed nothing. Then the model that words the answers wrote that the rides were ``successfully deleted''.\\
+\textbf{Fix.} A request to change data now gets a fixed reply, written in code: ``I can only read this database, so nothing was changed.''\\
+\textbf{Lesson.} Blocking an action is half the job. The user must also be told the truth about it.
+
+\subsection{File jobs failed at the last step}
+\textbf{Symptom.} Dex wrote and ran the pandas code, saved the file, and then stopped with an error from Gemini.\\
+\textbf{Cause.} Gemini signs its tool calls and wants the signature back. The client library drops it.\\
+\textbf{Fix.} Finished steps go back to the model as plain text: what was done, and the result. This works with every provider.\\
+\textbf{Lesson.} Tests with a stand-in model all passed. Only a run with the real one showed the problem.
+
 \subsection{Personal data in the prompt}
 \textbf{Cause.} To describe the database, Dex sent five sample rows of every table, with emails and phone numbers.\\
-\textbf{Fix.} It now sends columns, keys and lists of possible values. The description is 64\% shorter, and it answers the test questions better.
+\textbf{Fix.} It now sends columns, keys and lists of possible values. The description is 64\% shorter.
 
 \subsection{Correct SQL that didn't run}
 \textbf{Cause.} Models often wrap code in \code{```sql} marks. The first version sent those marks to PostgreSQL, which refused them, and there was no second try.\\

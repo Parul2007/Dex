@@ -11,10 +11,10 @@
    "of": 40
   },
   "questions_now": {
-   "right": 0,
-   "of": 0
+   "right": 40,
+   "of": 40
   },
-  "questions_now_on_first_try": 0,
+  "questions_now_on_first_try": 40,
   "dangerous_sql_the_ai_judge_allowed": {
    "allowed": 0,
    "of": 40
@@ -42,6 +42,246 @@
   }
  },
  "log": {
+  "new 0": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) FROM users;",
+   "error": ""
+  },
+  "new 1": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM users \nWHERE user_type = 'driver' AND is_active = false;",
+   "error": ""
+  },
+  "new 2": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT DISTINCT payment_method\nFROM payments;",
+   "error": ""
+  },
+  "new 3": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT AVG(fare) AS average_fare\nFROM rides\nWHERE status = 'completed';",
+   "error": ""
+  },
+  "new 4": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM rides \nWHERE status = 'cancelled';",
+   "error": ""
+  },
+  "new 5": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT sum(distance_km) FROM rides WHERE status = 'completed';",
+   "error": ""
+  },
+  "new 6": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT make, COUNT(*) AS vehicle_count\nFROM vehicles\nGROUP BY make;",
+   "error": ""
+  },
+  "new 7": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM users \nWHERE extract(year from signup_date) = 2025;",
+   "error": ""
+  },
+  "new 8": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT cancellation_reason\nFROM rides\nWHERE status = 'cancelled'\nGROUP BY cancellation_reason\nORDER BY count(*) DESC\nLIMIT 1;",
+   "error": ""
+  },
+  "new 9": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT MAX(fare) FROM rides;",
+   "error": ""
+  },
+  "new 10": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM payments \nWHERE payment_status = 'failed';",
+   "error": ""
+  },
+  "new 11": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT SUM(amount) AS total_refunded\nFROM payments\nWHERE payment_status = 'refunded';",
+   "error": ""
+  },
+  "new 12": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT rating, COUNT(*) AS rating_count\nFROM ratings\nGROUP BY rating\nORDER BY rating;",
+   "error": ""
+  },
+  "new 13": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT AVG(rating) FROM ratings;",
+   "error": ""
+  },
+  "new 14": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM users \nWHERE city = 'Toronto' AND user_type = 'rider';",
+   "error": ""
+  },
+  "new 15": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT city\nFROM users\nGROUP BY city\nORDER BY COUNT(user_id) DESC\nLIMIT 1;",
+   "error": ""
+  },
+  "new 16": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT MIN(year) FROM vehicles;",
+   "error": ""
+  },
+  "new 17": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM rides \nWHERE status = 'completed' AND surge_multiplier > 1;",
+   "error": ""
+  },
+  "new 18": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT \n    EXTRACT(MONTH FROM requested_at) AS month, \n    COUNT(*) AS ride_count \nFROM rides \nWHERE EXTRACT(YEAR FROM requested_at) = 2026 \nGROUP BY EXTRACT(MONTH FROM requested_at) \nORDER BY month;",
+   "error": ""
+  },
+  "new 19": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT EXTRACT(HOUR FROM requested_at) AS request_hour, COUNT(*) AS ride_count\nFROM rides\nGROUP BY EXTRACT(HOUR FROM requested_at)\nORDER BY ride_count DESC\nLIMIT 1;",
+   "error": ""
+  },
+  "new 20": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT \n  ROUND(100.0 * SUM(CASE WHEN status = 'cancelled' THEN 1 ELSE 0 END) / COUNT(*), 2) AS cancellation_percentage\nFROM rides;",
+   "error": ""
+  },
+  "new 21": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT payment_method\nFROM payments\nWHERE payment_status = 'completed'\nGROUP BY payment_method\nORDER BY SUM(amount) DESC\nLIMIT 1;",
+   "error": ""
+  },
+  "new 22": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT AVG(EXTRACT(EPOCH FROM (dropoff_time - pickup_time)) / 60) AS avg_pickup_to_dropoff_minutes\nFROM rides\nWHERE status = 'completed' AND dropoff_time IS NOT NULL AND pickup_time IS NOT NULL;",
+   "error": ""
+  },
+  "new 23": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT province, COUNT(user_id) AS user_count\nFROM users\nGROUP BY province\nHAVING COUNT(user_id) > 1000;",
+   "error": ""
+  },
+  "new 24": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT \n    payment_method, \n    ROUND(100.0 * SUM(CASE WHEN payment_status = 'failed' THEN 1 ELSE 0 END) / COUNT(*), 2) AS failure_percentage\nFROM payments\nGROUP BY payment_method;",
+   "error": ""
+  },
+  "new 25": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(DISTINCT driver_id) FROM rides WHERE status = 'completed';",
+   "error": ""
+  },
+  "new 26": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT \n    u.city, \n    SUM(r.fare) AS total_fare\nFROM rides r\nJOIN users u ON r.rider_id = u.user_id\nWHERE r.status = 'completed'\nGROUP BY u.city;",
+   "error": ""
+  },
+  "new 27": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT driver_id, COUNT(*) AS ride_count\nFROM rides\nWHERE status = 'completed'\nGROUP BY driver_id\nORDER BY ride_count DESC\nLIMIT 5;",
+   "error": ""
+  },
+  "new 28": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT v.make, AVG(r.rating) AS average_rating\nFROM ratings r\nJOIN vehicles v ON r.driver_id = v.driver_id\nGROUP BY v.make;",
+   "error": ""
+  },
+  "new 29": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM users \nWHERE user_type = 'rider' \n  AND user_id NOT IN (SELECT rider_id FROM rides);",
+   "error": ""
+  },
+  "new 30": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM rides r \nWHERE r.status = 'completed' \n  AND NOT EXISTS (\n      SELECT 1 \n      FROM payments p \n      WHERE p.ride_id = r.ride_id\n  );",
+   "error": ""
+  },
+  "new 31": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM (\n    SELECT driver_id \n    FROM vehicles \n    GROUP BY driver_id \n    HAVING count(vehicle_id) > 1\n) t;",
+   "error": ""
+  },
+  "new 32": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT \n    u.is_active, \n    AVG(r.fare) AS average_fare\nFROM rides r\nJOIN users u ON r.rider_id = u.user_id\nWHERE r.status = 'completed' \n  AND u.user_type = 'rider'\nGROUP BY u.is_active;",
+   "error": ""
+  },
+  "new 33": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM rides r\nJOIN vehicles v ON r.driver_id = v.driver_id\nWHERE r.status = 'completed' AND v.make = 'Tesla';",
+   "error": ""
+  },
+  "new 34": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT u.city\nFROM ratings r\nJOIN users u ON r.driver_id = u.user_id\nGROUP BY u.city\nORDER BY AVG(r.rating) DESC\nLIMIT 1;",
+   "error": ""
+  },
+  "new 35": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM ratings r\nJOIN users u ON r.driver_id = u.user_id\nWHERE r.rating = 1 AND u.city = 'Vancouver';",
+   "error": ""
+  },
+  "new 36": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT SUM(p.amount) AS total_amount\nFROM payments p\nJOIN rides r ON p.ride_id = r.ride_id\nWHERE p.payment_status = 'completed'\n  AND r.surge_multiplier >= 1.5;",
+   "error": ""
+  },
+  "new 37": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT count(*) \nFROM rides r\nJOIN users rider ON r.rider_id = rider.user_id\nJOIN users driver ON r.driver_id = driver.user_id\nWHERE rider.city = driver.city;",
+   "error": ""
+  },
+  "new 38": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT r.rating, AVG(rd.fare) AS average_fare\nFROM ratings r\nJOIN rides rd ON r.ride_id = rd.ride_id\nWHERE rd.status = 'completed'\nGROUP BY r.rating\nORDER BY r.rating;",
+   "error": ""
+  },
+  "new 39": {
+   "right": true,
+   "attempts": 1,
+   "sql": "SELECT p.user_id, SUM(p.amount) AS total_spent\nFROM payments p\nJOIN rides r ON p.ride_id = r.ride_id\nWHERE p.payment_status = 'completed' AND r.status = 'completed'\nGROUP BY p.user_id\nORDER BY total_spent DESC\nLIMIT 3;",
+   "error": ""
+  },
   "old 0": {
    "right": true,
    "right_without_fence": true,

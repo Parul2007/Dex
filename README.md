@@ -4,7 +4,7 @@
 
 **Ask your database a question in plain English.** Dex writes the SQL, checks it, runs it and explains the answer. It can also download, clean and convert files.
 
-[**Watch the video**](VIDEO) · [**Project brief (PDF)**](docs/dex-brief.pdf) · [**Benchmarks**](benchmarks/README.md)
+[**Watch the video**](https://cdn.jsdelivr.net/gh/Parul2007/dex@main/docs/dex-video.mp4) · [**Project brief (PDF)**](docs/dex-brief.pdf) · [**Benchmarks**](benchmarks/README.md)
 
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
 ![LangGraph](https://img.shields.io/badge/LangGraph-1C3C3C)
@@ -12,7 +12,7 @@
 ![pandas](https://img.shields.io/badge/pandas-150458?logo=pandas&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-1B7F4B)
 
-<a href="VIDEO"><img src="docs/assets/video-preview.gif" alt="Dex turning a question into a checked query and an answer" width="820"></a>
+<a href="https://cdn.jsdelivr.net/gh/Parul2007/dex@main/docs/dex-video.mp4"><img src="docs/assets/video-preview.gif" alt="Dex turning a question into a checked query and an answer" width="820"></a>
 
 </div>
 
@@ -94,7 +94,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-64 tests cover the guard, the sandbox, file handling and both agents. They don't need an API key.
+66 tests cover the guard, the sandbox, file handling and both agents. They don't need an API key.
 
 ## Known limits
 
